@@ -1,0 +1,36 @@
+
+
+# 💰 MoneyWise – Pocket Money and Savings Tracker
+
+## About
+MoneyWise is a simple web application designed to help students track their pocket money, manage expenses, and achieve savings goals.
+
+## Features
+- Add money received and expenses.
+- Edit and delete transactions.
+- View total income, expenses, and balance.
+- Search and filter transactions.
+- Set savings goals.
+- View spending charts.
+- Get smart savings alerts.
+- Save transaction data using browser storage.
+
+## Technologies Used
+- HTML
+- CSS
+- JavaScript
+- GitHub
+- GitHub Pages
+
+## How to Use
+1. Open the MoneyWise website.
+2. Add your income and expenses.
+3. Set your savings target and date.
+4. Monitor your balance and spending.
+5. Track your savings progress.
+
+## AI Tools Used
+ChatGPT was used for coding assistance, explanations, and documentation.
+
+## Project Goal
+To encourage financial literacy and responsible money management among students.
