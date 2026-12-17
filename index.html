@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MoneyWise - Savings Tracker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#243047}
+header{background:#173f35;color:white;padding:22px;text-align:center}
+header h1{margin:0;font-size:28px}
+header p{margin:7px 0 0}
+main{max-width:950px;margin:20px auto;padding:12px}
+.card{background:white;padding:18px;border-radius:14px;margin-bottom:16px;box-shadow:0 3px 12px #0000000c}
+h2{font-size:19px;margin-top:0;color:#174c3d}
+input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccd5df;border-radius:8px;font-size:15px}
+button{background:#176b50;color:white;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#64748b}
+button.danger{background:#bd4545}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#eaf5ef;padding:14px;border-radius:10px;text-align:center}
+.stat strong{display:block;font-size:20px;margin-top:8px}
+label{font-size:14px;font-weight:bold}
+.bar{height:13px;background:#e2e8f0;border-radius:20px;overflow:hidden}
+.fill{height:100%;background:#1b9a68;width:0}
+.entry{border-bottom:1px solid #eee;padding:12px 0}
+.entry:last-child{border:0}
+.entry button{width:auto;padding:8px 12px;margin-right:5px}
+.alert{padding:12px;background:#fff4d8;border-left:4px solid #e4a52e;border-radius:7px;margin:8px 0}
+.chartrow{display:flex;align-items:center;gap:8px;margin:10px 0}
+.chartrow span{width:90px;font-size:13px}
+.chartbar{height:13px;background:#21966b;border-radius:8px;max-width:65%}
+.small{color:#64748b;font-size:13px}
+@media(max-width:600px){.stats{grid-template-columns:1fr}.stat strong{font-size:22px}}
+</style>
+</head>
+<body>
+<header>
+<h1>💰 MoneyWise</h1>
+<p>Your Pocket Money & Savings Tracker</p>
+</header>
+
+<main>
+<section class="stats">
+<div class="stat">Total Received<strong id="received">₹0</strong></div>
+<div class="stat">Total Spent<strong id="spent">₹0</strong></div>
+<div class="stat">Current Balance<strong id="balance">₹0</strong></div>
+</section>
+
+<section class="card">
+<h2>➕ Add Money Entry</h2>
+<form id="entryForm">
+<label>Entry type</label>
+<select id="type">
+<option value="received">Money Received</option>
+<option value="spent">Money Spent</option>
+</select>
+<label>Category</label>
+<select id="category">
+<option>Allowance</option>
+<option>Gift</option>
+<option>Food</option>
+<option>Travel</option>
+<option>Shopping</option>
+<option>Education</option>
+<option>Entertainment</option>
+<option>Other</option>
+</select>
+<label>Amount (₹)</label>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="Enter amount" required>
+<label>Date</label>
+<input id="date" type="date" required>
+<label>Note (optional)</label>
+<input id="note" maxlength="100" placeholder="Add a note">
+<button type="submit" id="saveBtn">Add Entry</button>
+</form>
+</section>
+
+<section class="card">
+<h2>🎯 My Savings Goal</h2>
+<label>Target amount (₹)</label>
+<input id="target" type="number" min="1" placeholder="Example: 5000">
+<label>Target date</label>
+<input id="targetDate" type="date">
+<button id="goalBtn">Save Goal</button>
+<p id="goalText">Set a savings goal to get started.</p>
+<div class="bar"><div class="fill" id="progress"></div></div>
+<p class="small" id="goalPercent">0% completed</p>
+</section>
+
+<section class="card">
+<h2>🔔 Smart Alerts</h2>
+<div id="alerts">Your smart alerts will appear here.</div>
+</section>
+
+<section class="card">
+<h2>📊 Spending by Category</h2>
+<div id="chart">No spending data yet.</div>
+</section>
+
+<section class="card">
+<h2>🔎 Search & Filter</h2>
+<input id="search" placeholder="Search notes or categories">
+<select id="filterCategory">
+<option value="">All categories</option>
+<option>Allowance</option><option>Gift</option><option>Food</option>
+<option>Travel</option><option>Shopping</option><option>Education</option>
+<option>Entertainment</option><option>Other</option>
+</select>
+<label>From date</label>
+<input id="fromDate" type="date">
+<label>To date</label>
+<input id="toDate" type="date">
+<button class="secondary" id="clearFilters">Clear Filters</button>
+</section>
+
+<section class="card">
+<h2>📒 Transaction History</h2>
+<div id="history">No entries yet. Add your first entry above!</div>
+</section>
+<p class="small">MoneyWise stores your entries on this device using browser storage. No account is needed.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let entries = [];
+let goal = {target:0,date:""};
+let editing = null;
+
+try {
+ entries = JSON.parse(localStorage.getItem("mwEntries") || "[]");
+ if (!Array.isArray(entries)) entries = [];
+ goal = JSON.parse(localStorage.getItem("mwGoal") || '{"target":0,"date":""}');
+} catch(e) {
+ entries = [];
+ goal = {target:0,date:""};
+}
+
+$("date").value = new Date().toISOString().slice(0,10);
+
+function money(n){
+ return "₹" + Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+}
+function save(){
+ localStorage.setItem("mwEntries",JSON.stringify(entries));
+ localStorage.setItem("mwGoal",JSON.stringify(goal));
+}
+function totals(){
+ let received=entries.filter(e=>e.type==="received").reduce((s,e)=>s+e.amount,0);
+ let spent=entries.filter(e=>e.type==="spent").reduce((s,e)=>s+e.amount,0);
+ $("received").textContent=money(received);
+ $("spent").textContent=money(spent);
+ $("balance").textContent=money(received-spent);
+ return {received,spent,balance:received-spent};
+}
+
+$("entryForm").addEventListener("submit",e=>{
+ e.preventDefault();
+ let amount=Number($("amount").value);
+ let date=$("date").value;
+ if(!Number.isFinite(amount)||amount<=0){alert("Enter an amount greater than zero.");return;}
+ if(!date||Number.isNaN(Date.parse(date))||date>new Date().toISOString().slice(0,10)){
+  alert("Please enter a valid date that is not in the future.");return;
+ }
+ let item={
+  id:editing||String(Date.now())+Math.random(),
+  type:$("type").value,
+  category:$("category").value,
+  amount,
+  date,
+  note:$("note").value.trim()
+ };
+ if(editing){
+  entries=entries.map(x=>x.id===editing?item:x);
+  editing=null;
+  $("saveBtn").textContent="Add Entry";
+ }else{
+  entries.push(item);
+ }
+ save();
+ $("entryForm").reset();
+ $("date").value=new Date().toISOString().slice(0,10);
+ render();
+});
+
+$("goalBtn").onclick=()=>{
+ let target=Number($("target").value);
+ let date=$("targetDate").value;
+ if(!Number.isFinite(target)||target<=0){alert("Enter a valid goal amount.");return;}
+ if(!date||date<new Date().toISOString().slice(0,10)){alert("Choose today or a future date.");return;}
+ goal={target,date};
+ save();
+ render();
+};
+
+function render(){
+ let t=totals();
+ let saved=Math.max(0,t.balance);
+ let percent=goal.target?Math.min(100,saved/goal.target*100):0;
+ $("target").value=goal.target||"";
+ $("targetDate").value=goal.date||"";
+ $("goalText").textContent=goal.target?
+  money(saved)+" saved out of "+money(goal.target):"Set a savings goal to get started.";
+ $("progress").style.width=percent+"%";
+ $("goalPercent").textContent=percent.toFixed(1)+"% completed";
+
+ let alerts=[];
+ if(goal.target){
+  let remaining=Math.max(0,goal.target-saved);
+  let days=Math.max(1,Math.ceil((new Date(goal.date+"T00:00:00")-new Date())/86400000));
+  alerts.push(remaining===0?"🎉 Congratulations! Your savings goal is reached!":
+   "💡 Save about "+money(remaining/days)+" per day to reach your goal in "+days+" days.");
+ }
+ let categories={};
+ entries.filter(e=>e.type==="spent").forEach(e=>{
+  categories[e.category]=(categories[e.category]||0)+e.amount;
+ });
+ let totalSpent=t.spent;
+ if(totalSpent){
+  Object.keys(categories).forEach(c=>{
+   let p=categories[c]/totalSpent*100;
+   if(p>=40)alerts.push("⚠️ "+c+" makes up "+p.toFixed(0)+"% of your spending.");
+  });
+ }
+ $("alerts").innerHTML=alerts.length?alerts.map(a=>'<div class="alert">'+a+'</div>').join(""):"Add entries and a goal to see smart alerts.";
+
+ let chart=Object.entries(categories).sort((a,b)=>b[1]-a[1]);
+ $("chart").innerHTML=chart.length?chart.map(([c,v])=>
+  '<div class="chartrow"><span>'+c+'</span><div class="chartbar" style="width:'+Math.max(3,v/totalSpent*65)+'%"></div><small>'+money(v)+'</small></div>'
+ ).join(""):"No spending data yet.";
+
+ let q=$("search").value.toLowerCase();
+ let cat=$("filterCategory").value;
+ let from=$("fromDate").value;
+ let to=$("toDate").value;
+ let shown=[...entries].sort((a,b)=>b.date.localeCompare(a.date)).filter(e=>
+  (!q||(e.note+" "+e.category).toLowerCase().includes(q))&&
+  (!cat||e.category===cat)&&(!from||e.date>=from)&&(!to||e.date<=to)
+ );
+ $("history").innerHTML=shown.length?shown.map(e=>
+  '<div class="entry"><strong>'+e.category+' · '+money(e.amount)+'</strong><br>'+
+  '<span class="small">'+e.type+' · '+e.date+(e.note?' · '+e.note:'')+'</span><br>'+
+  '<button class="secondary" onclick="editEntry(\''+e.id+'\')">Edit</button>'+
+  '<button class="danger" onclick="deleteEntry(\''+e.id+'\')">Delete</button></div>'
+ ).join(""):"No matching entries found.";
+}
+
+window.editEntry=id=>{
+ let e=entries.find(x=>x.id===id);
+ if(!e)return;
+ editing=id;
+ $("type").value=e.type;
+ $("category").value=e.category;
+ $("amount").value=e.amount;
+ $("date").value=e.date;
+ $("note").value=e.note;
+ $("saveBtn").textContent="Update Entry";
+ window.scrollTo({top:0,behavior:"smooth"});
+};
+window.deleteEntry=id=>{
+ if(confirm("Delete this entry?")){
+  entries=entries.filter(e=>e.id!==id);
+  save();
+  render();
+ }
+};
+
+["search","filterCategory","fromDate","toDate"].forEach(id=>{
+ $(id).addEventListener("input",render);
+});
+$("clearFilters").onclick=()=>{
+ ["search","filterCategory","fromDate","toDate"].forEach(id=>$(id).value="");
+ render();
+};
+render();
+</script>
+</body>
+</html>
